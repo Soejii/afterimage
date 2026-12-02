@@ -17,7 +17,23 @@ distribution:
 | Fedora | `gtk3`, `libX11`, `libXtst` |
 
 The development `-dev` or `-devel` packages are not required for a released
-Afterimage build. They are only needed when compiling the application locally.
+Afterimage build. They are only needed when compiling the application locally;
+the runner also links `egl` and `wayland-client`, whose development files the
+GTK 3 development package normally brings in.
+
+## Wayland and X11
+
+Afterimage draws through GTK 3's OpenGL support. On some systems GTK 3 cannot
+create an OpenGL context on Wayland: Mesa 26.3 and later no longer offer the
+OpenGL ES 1 EGL configurations that GTK 3's Wayland backend implicitly asks
+for. Without a context the window never appears.
+
+At startup Afterimage repeats GTK's EGL query on the Wayland display. If it
+finds no configuration, Afterimage runs through XWayland instead and logs
+`GTK cannot create an OpenGL context on Wayland here; using X11 instead.` The
+check is skipped when `GDK_BACKEND` or `WAYLAND_SOCKET` is set, or when
+`DISPLAY` is missing. Set `GDK_BACKEND=wayland` or `GDK_BACKEND=x11` to choose
+the backend yourself.
 
 Afterimage sends XTest events to the `DISPLAY` inherited by
 `GGST-Win64-Shipping.exe` through gamescope. It does not raise the Afterimage

@@ -157,6 +157,10 @@ permission rule, if you added one manually, must be removed separately.
 
 - **The app does not start on Linux:** install the GTK 3 runtime and the X11
   packages from [`docs/linux-runtime.md`](docs/linux-runtime.md).
+- **The app runs but no window appears on Wayland:** GTK 3 could not create an
+  OpenGL context there. Afterimage switches to XWayland on its own when it
+  detects this; if `GDK_BACKEND` is set, try `GDK_BACKEND=x11`. See
+  [`docs/linux-runtime.md`](docs/linux-runtime.md#wayland-and-x11).
 - **OBS is not ready:** open OBS, enable its WebSocket server, and select
   **Refresh checks**. If Afterimage asks for a password, enter the password
   shown in OBS's WebSocket Server Settings.
