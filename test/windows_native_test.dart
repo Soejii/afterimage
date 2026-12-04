@@ -194,6 +194,54 @@ void main() {
       );
     });
 
+    test('reports a match win when either player is in the win pose', () async {
+      for (final seat in [0x9000, 0x9100]) {
+        final fake = _FakeWindowsMemorySession.withGWorldSignature();
+        fake._writePointer(0x4008, 0x9000);
+        fake._writePointer(0x41A0, 0x9100);
+        fake._writeUint32(0x9000 + 0xC50C, 43);
+        fake._writeUint32(0x9100 + 0xC50C, 43);
+        final monitor = WindowsReplayMonitor(memoryFactory: (_) => fake);
+        await monitor.attach();
+
+        expect((await monitor.snapshot()).matchWon, isFalse);
+        fake._writeUint32(seat + 0xC50C, 107);
+        final snapshot = await monitor.snapshot();
+
+        expect(snapshot.matchWon, isTrue);
+        expect(snapshot.frame, 1234);
+        await monitor.close();
+      }
+    });
+
+    test('an unreadable first player still lets the second report a win',
+        () async {
+      final fake = _FakeWindowsMemorySession.withGWorldSignature();
+      fake._writePointer(0x4008, 0xDEADBEEFDEADBEEF);
+      fake._writePointer(0x41A0, 0x9100);
+      fake._writeUint32(0x9100 + 0xC50C, 107);
+      final monitor = WindowsReplayMonitor(memoryFactory: (_) => fake);
+      await monitor.attach();
+
+      final snapshot = await monitor.snapshot();
+
+      expect(snapshot.enginePresent, isTrue);
+      expect(snapshot.matchWon, isTrue);
+    });
+
+    test('a missing player keeps the battle sample without a match win',
+        () async {
+      final fake = _FakeWindowsMemorySession.withGWorldSignature();
+      final monitor = WindowsReplayMonitor(memoryFactory: (_) => fake);
+      await monitor.attach();
+
+      final snapshot = await monitor.snapshot();
+
+      expect(snapshot.enginePresent, isTrue);
+      expect(snapshot.frame, 1234);
+      expect(snapshot.matchWon, isFalse);
+    });
+
     test('turns an inaccessible sample into an empty snapshot', () async {
       final fake = _FakeWindowsMemorySession.withGWorldSignature();
       final monitor = WindowsReplayMonitor(memoryFactory: (_) => fake);

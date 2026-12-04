@@ -13,9 +13,6 @@ import 'linux_replay_monitor.dart';
 import 'live_capture_runner.dart';
 import 'replay_clock.dart';
 
-const int linuxEnginePlayersOffset = 0x0;
-const int linuxEnginePlayerStride = 0x198;
-const int linuxPlayerPointerOffset = 0x8;
 const int linuxEngineInputsOffset = 0x3868;
 const int linuxInputStride = 0x80;
 const int linuxInputMaskOffset = 0x2;
@@ -1265,7 +1262,7 @@ Map<String, Object?> _readPlayer(LinuxMemorySession memory, int address) {
   return <String, Object?>{
     'spr': _readCString(memory, address + 0x12F8, 32),
     'bbs': _readBbState(memory, address + 0x12F0),
-    'act': _readInt32(memory, address + 0xC50C),
+    'act': _readInt32(memory, address + linuxPlayerActionIdOffset),
     'at': _readInt32(memory, address + 0x1CC),
     'hs': _readInt32(memory, address + 0x288),
     'hp': _readInt32(memory, address + 0x1254),

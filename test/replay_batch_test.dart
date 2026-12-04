@@ -15,7 +15,10 @@ import 'package:afterimage/services/summary_writer.dart';
 void main() {
   group('ReplayCompletionDetector', () {
     test('a result event only completes a battle after frame movement', () {
-      final detector = ReplayCompletionDetector(absentPollsRequired: 2);
+      final detector = ReplayCompletionDetector(
+        absentPollsRequired: 2,
+        matchWinFrozenPollsRequired: 3,
+      );
 
       expect(
         detector.observe(
@@ -37,7 +40,10 @@ void main() {
     });
 
     test('temporary missing reads need consecutive duration-derived polls', () {
-      final detector = ReplayCompletionDetector(absentPollsRequired: 2);
+      final detector = ReplayCompletionDetector(
+        absentPollsRequired: 2,
+        matchWinFrozenPollsRequired: 3,
+      );
 
       detector.observe(_snapshot(frame: 20));
       detector.observe(_snapshot(frame: 21));
@@ -51,7 +57,10 @@ void main() {
     });
 
     test('a frozen frame does not look like a completed battle', () {
-      final detector = ReplayCompletionDetector(absentPollsRequired: 4);
+      final detector = ReplayCompletionDetector(
+        absentPollsRequired: 4,
+        matchWinFrozenPollsRequired: 3,
+      );
 
       detector.observe(_snapshot(frame: 100));
       detector.observe(_snapshot(frame: 101));
@@ -61,6 +70,79 @@ void main() {
 
       expect(detector.battleStarted, isTrue);
       expect(detector.reason, isNull);
+    });
+
+    test('a match-win pose held over a frozen frame completes the replay', () {
+      final detector = ReplayCompletionDetector(
+        absentPollsRequired: 300,
+        matchWinFrozenPollsRequired: 3,
+      );
+
+      detector.observe(_snapshot(frame: 6544, matchWon: true));
+      expect(detector.observe(_snapshot(frame: 6545, matchWon: true)), isFalse);
+      expect(detector.observe(_snapshot(frame: 6545, matchWon: true)), isFalse);
+      expect(detector.observe(_snapshot(frame: 6545, matchWon: true)), isFalse);
+      expect(detector.observe(_snapshot(frame: 6545, matchWon: true)), isTrue);
+      expect(detector.reason, ReplayCompletionReason.matchWinFrozen);
+    });
+
+    test('the freeze window starts at the first confirmed win sample', () {
+      final detector = ReplayCompletionDetector(
+        absentPollsRequired: 300,
+        matchWinFrozenPollsRequired: 3,
+      );
+
+      detector.observe(_snapshot(frame: 499));
+      detector.observe(_snapshot(frame: 500));
+      expect(detector.observe(_snapshot(frame: 500, matchWon: true)), isFalse);
+      expect(detector.observe(_snapshot(frame: 500, matchWon: true)), isFalse);
+      expect(detector.observe(_snapshot(frame: 500, matchWon: true)), isFalse);
+      expect(detector.observe(const BattleSnapshot.empty()), isFalse);
+      expect(detector.observe(_snapshot(frame: 500, matchWon: true)), isFalse);
+      expect(detector.observe(_snapshot(frame: 500, matchWon: true)), isFalse);
+      expect(detector.observe(_snapshot(frame: 500, matchWon: true)), isFalse);
+      expect(detector.observe(_snapshot(frame: 500, matchWon: true)), isTrue);
+    });
+
+    test('a moving win pose or a pause without one never completes', () {
+      final detector = ReplayCompletionDetector(
+        absentPollsRequired: 300,
+        matchWinFrozenPollsRequired: 3,
+      );
+
+      detector.observe(_snapshot(frame: 100));
+      detector.observe(_snapshot(frame: 101));
+      for (var index = 0; index < 100; index++) {
+        expect(detector.observe(_snapshot(frame: 101)), isFalse);
+      }
+      for (var frame = 102; frame < 200; frame++) {
+        expect(
+          detector.observe(_snapshot(frame: frame, matchWon: true)),
+          isFalse,
+        );
+        expect(
+          detector.observe(_snapshot(frame: frame, matchWon: true)),
+          isFalse,
+        );
+      }
+      expect(detector.observe(_snapshot(frame: 200, matchWon: true)), isFalse);
+      expect(detector.observe(_snapshot(frame: 200, matchWon: true)), isFalse);
+      expect(detector.observe(const BattleSnapshot.empty()), isFalse);
+      expect(detector.observe(_snapshot(frame: 200, matchWon: true)), isFalse);
+      expect(detector.observe(_snapshot(frame: 200, matchWon: true)), isFalse);
+      expect(detector.reason, isNull);
+    });
+
+    test('a win pose before frame movement does not complete the replay', () {
+      final detector = ReplayCompletionDetector(
+        absentPollsRequired: 300,
+        matchWinFrozenPollsRequired: 3,
+      );
+
+      for (var index = 0; index < 10; index++) {
+        expect(detector.observe(_snapshot(frame: 7, matchWon: true)), isFalse);
+      }
+      expect(detector.battleStarted, isFalse);
     });
 
     test('missing-read threshold preserves the prototype duration rule', () {
@@ -163,6 +245,46 @@ void main() {
       ], everyElement(0));
       expect(organizer.replayCalls, isEmpty);
       expect(organizer.combinedCalls, isEmpty);
+    });
+
+    test('a win pose frozen under the post-replay menu ends the replay',
+        () async {
+      final menu = _FakeMenu();
+      final result = await _engine(
+        monitor: _FakeMonitor(
+          [
+            _snapshot(frame: 6544),
+            _snapshot(frame: 6545, matchWon: true),
+            ...List<BattleSnapshot>.filled(
+              8,
+              _snapshot(frame: 6545, matchWon: true),
+            ),
+          ],
+          fallback: _snapshot(frame: 0),
+        ),
+        menu: menu,
+        obs: _FakeObs(),
+        organizer: _FakeOrganizer(),
+      ).startBatch(
+        _request(
+          timing: const ReplayBatchTiming(
+            pollInterval: Duration(milliseconds: 1),
+            startTimeout: Duration(milliseconds: 20),
+            replayTimeout: Duration(milliseconds: 50),
+            returnToListTimeout: Duration(milliseconds: 20),
+            resultDelay: Duration.zero,
+            startupDelay: Duration.zero,
+            menuDelay: Duration.zero,
+            actionDelay: Duration.zero,
+            screenCheckTimeout: Duration(milliseconds: 1),
+            absentReadWindow: Duration(milliseconds: 40),
+            matchWinFreezeWindow: Duration(milliseconds: 1),
+          ),
+        ),
+      );
+
+      expect(result.replays.single.error, isNull);
+      expect(result.outcome, ReplayBatchOutcome.completed);
     });
 
     test('data-only replay timeout never calls OBS', () async {
@@ -1180,11 +1302,13 @@ void main() {
 BattleSnapshot _snapshot({
   required int frame,
   Set<int> events = const <int>{},
+  bool matchWon = false,
 }) {
   return BattleSnapshot(
     enginePresent: true,
     frame: frame,
     events: events,
+    matchWon: matchWon,
   );
 }
 

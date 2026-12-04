@@ -14,6 +14,11 @@ const int linuxEventsCountOffset = 0xA8;
 const int linuxEventSize = 0x10;
 const int linuxMatchResultEventType = 15;
 const int linuxMaxEventCount = 10;
+const int linuxEnginePlayersOffset = 0x0;
+const int linuxEnginePlayerStride = 0x198;
+const int linuxPlayerPointerOffset = 0x8;
+const int linuxPlayerActionIdOffset = 0xC50C;
+const int linuxMatchWinActionId = 107;
 
 const int _maxUserSpaceAddress = 0x7FFFFFFFFFFF;
 
@@ -133,6 +138,7 @@ class LinuxReplayMonitor
         enginePresent: true,
         frame: frame,
         events: eventTypes,
+        matchWon: _readMatchWon(memory, engine),
       );
     } on OSError {
       // A game process can unload a mapping between two pointer reads. The
@@ -154,6 +160,32 @@ class LinuxReplayMonitor
     _gWorldPointerAddress = null;
     _closed = true;
     memory?.close();
+  }
+
+  bool _readMatchWon(LinuxMemorySession memory, int engine) {
+    for (var seat = 0; seat < 2; seat++) {
+      try {
+        final player = _readPointer(
+          memory,
+          engine +
+              linuxEnginePlayersOffset +
+              seat * linuxEnginePlayerStride +
+              linuxPlayerPointerOffset,
+        );
+        if (player != 0 &&
+            _readUint32(memory, player + linuxPlayerActionIdOffset) ==
+                linuxMatchWinActionId) {
+          return true;
+        }
+      } on OSError {
+        continue;
+      } on LinuxNativeException catch (error) {
+        if (error.code != LinuxNativeErrorCode.memoryReadFailed) {
+          rethrow;
+        }
+      }
+    }
+    return false;
   }
 
   int _readPointer(LinuxMemorySession memory, int address) {

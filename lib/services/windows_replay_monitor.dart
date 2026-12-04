@@ -131,6 +131,7 @@ class WindowsReplayMonitor implements ReplayMonitorPort {
         enginePresent: true,
         frame: frame,
         events: eventTypes,
+        matchWon: _readMatchWon(memory, engine),
       );
     } on OSError catch (error) {
       final typed = windowsMemoryException(error);
@@ -156,6 +157,35 @@ class WindowsReplayMonitor implements ReplayMonitorPort {
     _gWorldPointerAddress = null;
     _closed = true;
     memory?.close();
+  }
+
+  bool _readMatchWon(WindowsMemorySession memory, int engine) {
+    for (var seat = 0; seat < 2; seat++) {
+      try {
+        final player = _readPointer(
+          memory,
+          engine +
+              windowsEnginePlayersOffset +
+              seat * windowsEnginePlayerStride +
+              windowsPlayerPointerOffset,
+        );
+        if (player != 0 &&
+            _readUint32(memory, player + windowsPlayerActionIdOffset) ==
+                windowsMatchWinActionId) {
+          return true;
+        }
+      } on OSError catch (error) {
+        if (windowsMemoryException(error).code !=
+            WindowsNativeErrorCode.memoryReadFailed) {
+          rethrow;
+        }
+      } on WindowsNativeException catch (error) {
+        if (error.code != WindowsNativeErrorCode.memoryReadFailed) {
+          rethrow;
+        }
+      }
+    }
+    return false;
   }
 
   int _readPointer(WindowsMemorySession memory, int address) {

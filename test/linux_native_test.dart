@@ -155,6 +155,54 @@ void main() {
       );
     });
 
+    test('reports a match win when either player is in the win pose', () async {
+      for (final seat in [0x7000, 0x7100]) {
+        final fake = _FakeMemorySession.withGWorldSignature();
+        _putPointer(fake.memory, 0x5008, 0x7000);
+        _putPointer(fake.memory, 0x51A0, 0x7100);
+        _putUint32(fake.memory, 0x7000 + 0xC50C, 43);
+        _putUint32(fake.memory, 0x7100 + 0xC50C, 43);
+        final monitor = LinuxReplayMonitor(memoryFactory: (_) => fake);
+        await monitor.attach();
+
+        expect((await monitor.snapshot()).matchWon, isFalse);
+        _putUint32(fake.memory, seat + 0xC50C, 107);
+        final snapshot = await monitor.snapshot();
+
+        expect(snapshot.matchWon, isTrue);
+        expect(snapshot.frame, 1234);
+        await monitor.close();
+      }
+    });
+
+    test('an unreadable first player still lets the second report a win',
+        () async {
+      final fake = _FakeMemorySession.withGWorldSignature();
+      _putPointer(fake.memory, 0x5008, 0xDEADBEEFDEADBEEF);
+      _putPointer(fake.memory, 0x51A0, 0x7100);
+      _putUint32(fake.memory, 0x7100 + 0xC50C, 107);
+      final monitor = LinuxReplayMonitor(memoryFactory: (_) => fake);
+      await monitor.attach();
+
+      final snapshot = await monitor.snapshot();
+
+      expect(snapshot.enginePresent, isTrue);
+      expect(snapshot.matchWon, isTrue);
+    });
+
+    test('a missing player keeps the battle sample without a match win',
+        () async {
+      final fake = _FakeMemorySession.withGWorldSignature();
+      final monitor = LinuxReplayMonitor(memoryFactory: (_) => fake);
+      await monitor.attach();
+
+      final snapshot = await monitor.snapshot();
+
+      expect(snapshot.enginePresent, isTrue);
+      expect(snapshot.frame, 1234);
+      expect(snapshot.matchWon, isFalse);
+    });
+
     test('turns an inaccessible sample into an empty snapshot', () async {
       final fake = _FakeMemorySession.withGWorldSignature();
       final monitor = LinuxReplayMonitor(memoryFactory: (_) => fake);

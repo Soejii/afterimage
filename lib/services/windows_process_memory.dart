@@ -15,6 +15,11 @@ const int windowsEventsCountOffset = 0xA8;
 const int windowsEventSize = 0x10;
 const int windowsMatchResultEventType = 15;
 const int windowsMaxEventCount = 10;
+const int windowsEnginePlayersOffset = 0x0;
+const int windowsEnginePlayerStride = 0x198;
+const int windowsPlayerPointerOffset = 0x8;
+const int windowsPlayerActionIdOffset = 0xC50C;
+const int windowsMatchWinActionId = 107;
 
 const int _th32csSnapProcess = 0x00000002;
 const int _th32csSnapModule = 0x00000008;
