@@ -25,7 +25,7 @@ class BattleSnapshot {
 enum ReplayCompletionReason {
   matchResultEvent,
   battleStateDisappeared,
-  matchWinFrozen,
+  matchWinHeld,
 }
 
 /// Detects replay completion from noisy snapshots without treating a pause as
@@ -33,7 +33,7 @@ enum ReplayCompletionReason {
 class ReplayCompletionDetector {
   ReplayCompletionDetector({
     required this.absentPollsRequired,
-    required this.matchWinFrozenPollsRequired,
+    required this.matchWinHeldPollsRequired,
   }) {
     if (absentPollsRequired <= 0) {
       throw ArgumentError.value(
@@ -42,40 +42,39 @@ class ReplayCompletionDetector {
         'must be greater than zero',
       );
     }
-    if (matchWinFrozenPollsRequired <= 0) {
+    if (matchWinHeldPollsRequired <= 0) {
       throw ArgumentError.value(
-        matchWinFrozenPollsRequired,
-        'matchWinFrozenPollsRequired',
+        matchWinHeldPollsRequired,
+        'matchWinHeldPollsRequired',
         'must be greater than zero',
       );
     }
   }
 
   final int absentPollsRequired;
-  final int matchWinFrozenPollsRequired;
+  final int matchWinHeldPollsRequired;
   int? lastFrame;
   bool battleStarted = false;
   int absentPolls = 0;
-  int matchWinFrozenPolls = 0;
+  int matchWinHeldPolls = 0;
   bool _lastMatchWon = false;
   ReplayCompletionReason? reason;
 
   bool observe(BattleSnapshot snapshot) {
     if (snapshot.enginePresent && snapshot.frame != null) {
       absentPolls = 0;
-      final frozen = lastFrame != null && snapshot.frame == lastFrame;
-      if (lastFrame != null && !frozen) {
+      if (lastFrame != null && snapshot.frame != lastFrame) {
         battleStarted = true;
       }
-      if (battleStarted && frozen && snapshot.matchWon && _lastMatchWon) {
-        matchWinFrozenPolls++;
+      if (battleStarted && snapshot.matchWon && _lastMatchWon) {
+        matchWinHeldPolls++;
       } else {
-        matchWinFrozenPolls = 0;
+        matchWinHeldPolls = 0;
       }
       lastFrame = snapshot.frame;
       _lastMatchWon = snapshot.matchWon;
     } else {
-      matchWinFrozenPolls = 0;
+      matchWinHeldPolls = 0;
       _lastMatchWon = false;
       if (battleStarted) {
         absentPolls++;
@@ -93,8 +92,8 @@ class ReplayCompletionDetector {
       reason = ReplayCompletionReason.battleStateDisappeared;
       return true;
     }
-    if (matchWinFrozenPolls >= matchWinFrozenPollsRequired) {
-      reason = ReplayCompletionReason.matchWinFrozen;
+    if (matchWinHeldPolls >= matchWinHeldPollsRequired) {
+      reason = ReplayCompletionReason.matchWinHeld;
       return true;
     }
     return false;
@@ -138,7 +137,7 @@ class ReplayBatchTiming {
     this.screenCheckTimeout = const Duration(seconds: 5),
     this.frameCaptureStopTimeout = const Duration(seconds: 3),
     this.absentReadWindow = const Duration(seconds: 3),
-    this.matchWinFreezeWindow = const Duration(seconds: 2),
+    this.matchWinHoldWindow = const Duration(seconds: 20),
     this.listConfirmationPolls = 4,
   });
 
@@ -153,15 +152,15 @@ class ReplayBatchTiming {
   final Duration screenCheckTimeout;
   final Duration frameCaptureStopTimeout;
   final Duration absentReadWindow;
-  final Duration matchWinFreezeWindow;
+  final Duration matchWinHoldWindow;
   final int listConfirmationPolls;
 
   int get absentPollsRequired =>
       absentPollsForInterval(pollInterval, absentReadWindow: absentReadWindow);
 
-  int get matchWinFrozenPollsRequired => absentPollsForInterval(
+  int get matchWinHeldPollsRequired => absentPollsForInterval(
         pollInterval,
-        absentReadWindow: matchWinFreezeWindow,
+        absentReadWindow: matchWinHoldWindow,
       );
 }
 

@@ -17,11 +17,13 @@ and batch result types, plus `ReplayCompletionDetector`.
 The detector decides whether a replay is over from noisy snapshots. It requires
 observed frame movement before a battle counts as started, then ends on
 match-result event `15`, on `absentPollsRequired` consecutive missing reads, or
-when a player holds the match-win action (`107`, `CmnActMatchWin`) over a frame
-that stays frozen for `matchWinFreezeWindow` (2 s). Event `15` lasts about one
-frame and a poll can miss it; the battle stays in memory under the post-replay
-menu, so the win pose is the persistent signal. Any other frozen frame is a
-pause, not an ending. This mirrors the separate
+when a player holds the match-win action (`107`, `CmnActMatchWin`) for
+`matchWinHoldWindow` (20 s) of consecutive battle samples. Event `15` lasts
+about one frame and some replays never raise it, while the battle stays in
+memory under the post-replay menu and its frame can keep advancing. In 126
+completed replays the win pose never dropped once it appeared and the replay
+always ended within 14.7 s of it, so the 20 s hold only ends replays the event
+missed. A frozen frame without the win pose is a pause, not an ending. This mirrors the separate
 `ggst-replay-recorder` reference and is deliberately conservative; loosening it
 silently truncates recordings.
 

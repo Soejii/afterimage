@@ -505,7 +505,7 @@ class ReplayBatchEngine
 
       final detector = ReplayCompletionDetector(
         absentPollsRequired: request.timing.absentPollsRequired,
-        matchWinFrozenPollsRequired: request.timing.matchWinFrozenPollsRequired,
+        matchWinHeldPollsRequired: request.timing.matchWinHeldPollsRequired,
       );
       _setState(
         ReplayBatchState.waitingForBattleStart,
@@ -1379,7 +1379,7 @@ class ReplayBatchEngine
     }
     // Force validation of the duration-derived missing-read threshold.
     timing.absentPollsRequired;
-    timing.matchWinFrozenPollsRequired;
+    timing.matchWinHeldPollsRequired;
   }
 
   void _setState(ReplayBatchState state, String detail) {
@@ -1424,8 +1424,8 @@ class ReplayBatchEngine
         return 'match result event';
       case ReplayCompletionReason.battleStateDisappeared:
         return 'sustained missing battle state';
-      case ReplayCompletionReason.matchWinFrozen:
-        return 'match-win pose over a frozen frame';
+      case ReplayCompletionReason.matchWinHeld:
+        return 'match-win pose held';
       case null:
         return 'unknown reason';
     }
