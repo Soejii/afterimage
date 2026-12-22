@@ -736,6 +736,11 @@ class RecorderController extends ChangeNotifier {
       ));
     }
 
+    if (found.containsKey(RecorderBlockerId.gameInstall) ||
+        found.containsKey(RecorderBlockerId.gameRunning)) {
+      found.remove(RecorderBlockerId.recorderBackend);
+    }
+
     final ordered = found.values.toList()..sort();
     return List.unmodifiable(ordered);
   }

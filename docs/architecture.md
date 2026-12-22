@@ -168,7 +168,9 @@ how the same fact came to be displayed three different ways.
 strings. Each one carries an id, a short label, a sentence, and the single
 action that resolves it, and `RecorderBlockerId` declaration order is the
 priority order that decides which blocker leads. Adding a new precondition means
-adding a blocker there, never disabling a button in a widget.
+adding a blocker there, never disabling a button in a widget. The recording
+support check needs the running game, so it is left out while the game is
+missing or closed.
 
 `lib/presentation/replay_timeline.dart` turns the engine events the controller
 already collects into a row per replay, and collapses the twelve
