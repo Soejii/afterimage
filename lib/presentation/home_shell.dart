@@ -73,6 +73,16 @@ class _AfterimageHomeShellState extends State<AfterimageHomeShell>
     _recorderController.addListener(_onControllerChanged);
     unawaited(_recorderController.initialize());
     unawaited(_refreshChecks());
+    unawaited(_warmNotes());
+  }
+
+  Future<void> _warmNotes() async {
+    try {
+      await (widget.notesRepository ?? _recorderController.notesRepository)
+          ?.list();
+    } on Object {
+      return;
+    }
   }
 
   @override
