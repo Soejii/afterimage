@@ -142,11 +142,60 @@ void main() {
         onClose: () {})));
     await tester.pumpAndSettle();
     double y(String text) => tester.getTopLeft(find.text(text)).dy;
-    expect(y('YOUR SETS'), lessThan(y('vs Own new')));
     expect(y('vs Own new'), lessThan(y('vs Own old')));
     expect(y('vs Own old'), lessThan(y('HIGH-LEVEL REFERENCE SETS')));
     expect(y('HIGH-LEVEL REFERENCE SETS'), lessThan(y('vs Ref new')));
     expect(y('vs Ref new'), lessThan(y('vs Ref old')));
+  });
+
+  testWidgets('sets against one opponent share one panel', (tester) async {
+    NotePreview preview(String name, String date) => NotePreview(
+          batchLabel: 'batch_${date}_120000',
+          opponent: name,
+          directoryPath: '/$date',
+          documentPath: '/$date/sequences.json',
+          cardCount: 2,
+          flaggedCount: 0,
+          createdAt: DateTime(2027),
+          modifiedAt: null,
+          replays: 5,
+        );
+    await tester.pumpWidget(_app(NotesListPage(
+        repository: _ListNotesRepository([
+          preview('Sol', '20261101'),
+          preview('May', '20261105'),
+          preview('Sol', '20261113'),
+        ]),
+        onOpen: (_) {},
+        onClose: () {})));
+    await tester.pumpAndSettle();
+    expect(find.text('vs Sol'), findsOneWidget);
+    expect(find.text('2 sets  \u00b7  10 games'), findsOneWidget);
+    double y(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(y('13 Nov 2026'), lessThan(y('1 Nov 2026')));
+    expect(y('1 Nov 2026'), lessThan(y('vs May')));
+  });
+
+  test('the set list notices changed and deleted sets', () async {
+    final root = await Directory.systemTemp.createTemp('list-cache-');
+    addTearDown(() => root.delete(recursive: true));
+    final file = File('${root.path}/out/batch_a/Sol/sequences.json');
+    await file.create(recursive: true);
+    Future<void> write(String opponent, int year) async {
+      await file.writeAsString(
+          jsonEncode({...ledgerDocument(), 'opponent': opponent}));
+      await file.setLastModified(DateTime(year));
+    }
+
+    final repository = NotesRepository(finderDirectory: root.path);
+    await write('Sol', 2025);
+    final first = await repository.list();
+    expect(first.single.opponent, 'Sol');
+    expect((await repository.list()).single.opponent, 'Sol');
+    await write('May', 2026);
+    expect((await repository.list()).single.opponent, 'May');
+    await file.delete();
+    expect(await repository.list(), isEmpty);
   });
 
   for (final size in [const Size(936, 1006), const Size(700, 1000)]) {

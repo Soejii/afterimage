@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import '../domain/notes_models.dart';
 
@@ -26,26 +27,59 @@ class NotesRepository {
   String runLogPath(String batchLabel) =>
       _join(runDirectory(batchLabel), 'run.log');
 
+  final Map<String, NotePreview> _listed = {};
+
   Future<List<NotePreview>> list() async {
     if (!await outDirectory.exists()) return const <NotePreview>[];
+    final known = Map<String, NotePreview>.of(_listed);
+    final previews = await _scanInBackground(outDirectory.path, known);
+    _listed
+      ..clear()
+      ..addEntries(
+          previews.map((preview) => MapEntry(preview.documentPath, preview)));
+    previews.sort((left, right) {
+      final leftDate = left.sortDate;
+      final rightDate = right.sortDate;
+      if (leftDate == null && rightDate != null) return 1;
+      if (leftDate != null && rightDate == null) return -1;
+      if (leftDate != null && rightDate != null) {
+        final comparison = rightDate.compareTo(leftDate);
+        if (comparison != 0) return comparison;
+      }
+      final batch = right.batchLabel.compareTo(left.batchLabel);
+      if (batch != 0) return batch;
+      return left.opponent.compareTo(right.opponent);
+    });
+    return previews;
+  }
+
+  static Future<List<NotePreview>> _scanInBackground(
+          String outPath, Map<String, NotePreview> known) =>
+      Isolate.run(() => _scan(outPath, known));
+
+  static List<NotePreview> _scan(
+      String outPath, Map<String, NotePreview> known) {
     final previews = <NotePreview>[];
-    await for (final batchEntity in outDirectory.list(followLinks: false)) {
+    for (final batchEntity in Directory(outPath).listSync(followLinks: false)) {
       if (batchEntity is! Directory) continue;
       final batchLabel = _basename(batchEntity.path);
-      await for (final opponentEntity in batchEntity.list(followLinks: false)) {
+      for (final opponentEntity in batchEntity.listSync(followLinks: false)) {
         if (opponentEntity is! Directory) continue;
         final file = File(_join(opponentEntity.path, documentName));
-        if (!await file.exists()) continue;
-        SequenceDocument document;
-        try {
-          document = SequenceDocument.fromJson(
-            decodeObject(await file.readAsString()),
-          );
-        } on Object {
-          // A list from an older or broken run is left out, not shown half-read.
+        final stat = file.statSync();
+        if (stat.type != FileSystemEntityType.file) continue;
+        final seen = known[file.path];
+        if (seen != null && seen.modifiedAt == stat.modified) {
+          previews.add(seen);
           continue;
         }
-        final stat = await file.stat();
+        SequenceDocument document;
+        try {
+          document =
+              SequenceDocument.fromJson(decodeObject(file.readAsStringSync()));
+        } on Object {
+          continue;
+        }
         previews.add(
           NotePreview(
             batchLabel: batchLabel,
@@ -67,19 +101,6 @@ class NotesRepository {
         );
       }
     }
-    previews.sort((left, right) {
-      final leftDate = left.sortDate;
-      final rightDate = right.sortDate;
-      if (leftDate == null && rightDate != null) return 1;
-      if (leftDate != null && rightDate == null) return -1;
-      if (leftDate != null && rightDate != null) {
-        final comparison = rightDate.compareTo(leftDate);
-        if (comparison != 0) return comparison;
-      }
-      final batch = right.batchLabel.compareTo(left.batchLabel);
-      if (batch != 0) return batch;
-      return left.opponent.compareTo(right.opponent);
-    });
     return previews;
   }
 

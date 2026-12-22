@@ -134,6 +134,15 @@ the opponent's inputs as a StriveLabs recording (`.txt`) to the batch folder's
 opponent used after the same lead-in. The finder must be installed separately;
 loading the recordings in game is unverified.
 
+The **Coach** page (Linux, same separate checkout) turns every set you recorded
+into cards, worst habit first: what the opponent did, what you usually did, what
+wins there, a question, a drill, and clips when the set has video. It updates
+after each of your own batches and live sessions, or with **Update**. The
+winning moves come from a simulation, not from the game. Cards are written by
+DeepSeek when the checkout has an API key; move names, the wording of the card,
+and Dustloop text are sent, your counts and videos are not. Without a key a plain
+template is used.
+
 Keep Afterimage, OBS, and GGST open while a batch runs, and do not use the
 replay menu yourself during recording. **Stop safely** keeps whatever has
 already been recorded. Afterimage will not start while OBS is already

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../domain/finder_contracts.dart';
+import 'coach_repository.dart';
 import 'notes_repository.dart';
 
 const String defaultFinderDirectory = '/home/suji/CODE/ggst-input-tracker';
@@ -13,7 +14,7 @@ typedef LinuxFinderProcessStarter = Future<void> Function(
 });
 
 /// Linux process adapter for the optional notes finder.
-class LinuxFinder implements FinderPort {
+class LinuxFinder implements FinderPort, CoachPort {
   LinuxFinder({
     String? finderDirectory,
     bool? isLinux,
@@ -48,20 +49,83 @@ class LinuxFinder implements FinderPort {
     final runDirectory = Directory(notes.runDirectory(batchLabel));
     await runDirectory.create(recursive: true);
     final logPath = notes.runLogPath(batchLabel);
-    final command = [
-      '/usr/bin/nice',
-      '-n',
-      '19',
-      '/usr/bin/python3',
-      scriptPath,
+    final command = _python(scriptPath, [
       if (reference) '--reference',
       if (!clips) '--no-clips',
       batchFolder,
-    ].map(_shellQuote).join(' ');
-    final shellCommand = '$command > ${_shellQuote(logPath)} 2>&1';
-    final environment = <String, String>{
-      ...Platform.environment,
-    };
+    ]);
+    final log = _shellQuote(logPath);
+    await _run([
+      '$command > $log 2>&1',
+      if (!reference && coachAvailable) _coachCommand(),
+    ]);
+  }
+
+  late final CoachRepository coach =
+      CoachRepository(finderDirectory: finderDirectory);
+
+  String get coachScriptPath =>
+      _join(_join(finderDirectory, 'scripts'), 'coach_refresh.py');
+
+  String get coachFeedbackPath =>
+      _join(_join(finderDirectory, 'scripts'), 'coach.py');
+
+  @override
+  bool get coachAvailable => _isLinux && File(coachScriptPath).existsSync();
+
+  @override
+  Future<void> refreshCoach() async {
+    if (!coachAvailable) {
+      throw StateError('The coach is not available on this computer.');
+    }
+    await _run([_coachCommand()]);
+  }
+
+  @override
+  Future<void> recordVerdict(int cardId, String verdict) async {
+    if (!coachAvailable) {
+      throw StateError('The coach is not available on this computer.');
+    }
+    final feedback =
+        _python(coachFeedbackPath, ['feedback', '$cardId', verdict]);
+    await _run([
+      '$feedback >> ${_shellQuote('${coach.directory}/feedback.log')} 2>&1',
+      _coachCommand(),
+    ]);
+  }
+
+  @override
+  Future<void> openSource(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host != 'www.dustloop.com') {
+      throw ArgumentError('Not a Dustloop page: $url');
+    }
+    await _processStarter(
+      '/usr/bin/xdg-open',
+      [uri.toString()],
+      mode: ProcessStartMode.detached,
+      environment: Platform.environment,
+    );
+  }
+
+  String _coachCommand() =>
+      '/usr/bin/mkdir -p ${_shellQuote(coach.directory)} && '
+      '${_python(coachScriptPath, const [])} '
+      '>> ${_shellQuote(coach.logPath)} 2>&1';
+
+  String _python(String script, List<String> arguments) => [
+        '/usr/bin/nice',
+        '-n',
+        '19',
+        '/usr/bin/python3',
+        script,
+        ...arguments,
+      ].map(_shellQuote).join(' ');
+
+  Future<void> _run(List<String> commands) async {
+    final environment = <String, String>{...Platform.environment};
     final home = environment['HOME'];
     if (home != null && home.isNotEmpty) {
       final localBin = _join(home, '.local/bin');
@@ -69,10 +133,9 @@ class LinuxFinder implements FinderPort {
       environment['PATH'] =
           path == null || path.isEmpty ? localBin : '$localBin:$path';
     }
-
     await _processStarter(
       '/bin/sh',
-      <String>['-c', shellCommand],
+      <String>['-c', commands.join('; ')],
       mode: ProcessStartMode.detached,
       environment: environment,
     );

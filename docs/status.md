@@ -6,7 +6,7 @@ This file records what works in the current alpha and what is still unverified.
 - The development branch adds Linux live match capture without input or OBS;
   end-to-end operation against a real online set remains unverified.
 
-Version `0.3.11+17` is an alpha desktop release:
+Version `0.3.12+18` is an alpha desktop release:
 
 - One Material 3 dark workspace screen that moves through four states:
   blocked, ready, running, and finished. While blocked it leads with a single
@@ -62,6 +62,10 @@ Version `0.3.11+17` is an alpha desktop release:
   StriveLabs `recordings` folder.
   Loading those files into the training dummy through StriveLabs is unverified;
   the Windows entry points remain hidden.
+- On Linux, the Coach page shows the cards the `ggst-input-tracker` coach writes
+  from every own set, with clips, per-set punish counts, and feedback. It was
+  checked against real captured sets; the chain from a live session to a new
+  card has not been exercised in one run yet.
 - OBS WebSocket v5 control now supports localhost configuration discovery,
   Hello/Identify authentication, request timeouts, request failures, and safe
   close handling. Setup marks OBS ready only after this protocol and idle-state

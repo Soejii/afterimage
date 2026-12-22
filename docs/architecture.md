@@ -80,6 +80,8 @@ process-memory permission troubleshooting, and controller setup.
 The live capture watcher runs in its own read-only isolate, detects games from
 the replay-manager write head, and uses throwing input and OBS ports. It writes
 frame-only session summaries and starts the finder once after a nonempty session.
+When a read fails it waits up to five seconds for the game process to disappear;
+a closed game then ends the set normally instead of as an error.
 
 The Windows adapter lives in `lib/services/windows_process_memory.dart`,
 `windows_replay_monitor.dart`, `windows_menu_input.dart`, and
@@ -140,7 +142,19 @@ sidecar, so finder failures cannot change the recording result. Windows keeps th
 sequence entry points hidden because this adapter is Linux-only. Code names still
 say "notes" from the page the sequence list replaced.
 
-Afterimage never writes under the finder's `out/` folder. Save writes a recording
+The coach is a second, optional boundary, `CoachPort`, which `LinuxFinder` also
+implements. The shell offers the Coach tab only when `scripts/coach_refresh.py`
+exists. That script runs detached after every own batch, after a verdict, and on
+request; it queues on its own lock. `CoachRepository` only reads
+`out/coach/coach.json`, `refresh.json` and the clips. Verdicts go through
+`scripts/coach.py feedback` and are kept in the repository object until the
+document carries them. `CoachPage` polls while it is on screen.
+
+`NotesRepository.list` parses the set lists in an isolate and reuses entries
+whose modification time is unchanged.
+
+Afterimage never writes the finder's documents under `out/`; the detached
+commands only redirect their logs there. Save writes a recording
 atomically (hidden temporary file, then rename) to `<batch>/recordings/` and, when
 the finder found StriveLabs and its `ue4ss` folder still exists, to StriveLabs'
 `recordings/` folder. A recording file name must be a plain `.txt` name; anything
@@ -166,7 +180,9 @@ how the same fact came to be displayed three different ways.
 strings. Each one carries an id, a short label, a sentence, and the single
 action that resolves it, and `RecorderBlockerId` declaration order is the
 priority order that decides which blocker leads. Adding a new precondition means
-adding a blocker there, never disabling a button in a widget.
+adding a blocker there, never disabling a button in a widget. The recording
+support check needs the running game, so it is left out while the game is
+missing or closed.
 
 `lib/presentation/replay_timeline.dart` turns the engine events the controller
 already collects into a row per replay, and collapses the twelve

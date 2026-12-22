@@ -60,6 +60,13 @@ class LiveCaptureRunner {
   bool _stop = false;
   void requestStop() => _stop = true;
 
+  Future<bool> _gameClosed() async {
+    for (var waited = 0; waited < 5000 && source.processAlive; waited += 50) {
+      await clock.delay(const Duration(milliseconds: 50));
+    }
+    return !source.processAlive;
+  }
+
   Future<String?> run() async {
     String? directory;
     final entries = <ReplaySummaryEntry>[];
@@ -80,7 +87,14 @@ class LiveCaptureRunner {
     try {
       var armed = false;
       while (!_stop && source.processAlive) {
-        if (source.readWriteSolid() == 0) {
+        final int solid;
+        try {
+          solid = source.readWriteSolid();
+        } catch (_) {
+          if (await _gameClosed()) break;
+          rethrow;
+        }
+        if (solid == 0) {
           armed = true;
           await clock.delay(const Duration(milliseconds: 16));
           continue;
@@ -135,11 +149,12 @@ class LiveCaptureRunner {
           endReason: () => reason,
           outputPath: path,
         );
+        final gameClosed = result.error != null && await _gameClosed();
         entries.add(ReplaySummaryEntry(
           index: index,
-          status: result.error != null
+          status: result.error != null && !gameClosed
               ? 'failed'
-              : reason == FrameCaptureEndReason.completed
+              : reason == FrameCaptureEndReason.completed && !gameClosed
                   ? 'recorded'
                   : 'stopped',
           capture: ReplayCaptureSummary(
@@ -153,6 +168,7 @@ class LiveCaptureRunner {
         ));
         await checkpoint(ReplaySummaryOutcome.running);
         onGame?.call(entries.length);
+        if (gameClosed) break;
         if (result.error != null) throw StateError(result.error!);
         if (reason != FrameCaptureEndReason.completed) break;
         armed = true;

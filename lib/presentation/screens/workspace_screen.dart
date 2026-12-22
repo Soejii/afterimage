@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/notes_models.dart';
+import '../../domain/finder_contracts.dart';
+import '../../services/coach_repository.dart';
 import '../../services/notes_repository.dart';
 import '../recorder_blocker.dart';
 import '../recorder_controller.dart';
@@ -8,6 +10,7 @@ import '../views/blocked_view.dart';
 import '../views/done_view.dart';
 import '../views/ready_view.dart';
 import '../views/running_view.dart';
+import '../coach_page.dart';
 import '../notes_pages.dart';
 import '../widgets/afterimage_brand.dart';
 import '../widgets/live_capture_panel.dart';
@@ -37,6 +40,10 @@ class WorkspaceScreen extends StatelessWidget {
     this.onBackToNotesList,
     this.onCloseNotes,
     this.onNotesSavingChanged,
+    this.coachRepository,
+    this.coach,
+    this.showCoach = false,
+    this.onOpenCoach,
   });
 
   final RecorderController controller;
@@ -58,6 +65,12 @@ class WorkspaceScreen extends StatelessWidget {
   final VoidCallback? onBackToNotesList;
   final VoidCallback? onCloseNotes;
   final ValueChanged<bool>? onNotesSavingChanged;
+  final CoachRepository? coachRepository;
+  final CoachPort? coach;
+  final bool showCoach;
+  final VoidCallback? onOpenCoach;
+
+  bool get _coachAvailable => coachRepository != null && coach != null;
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +95,9 @@ class WorkspaceScreen extends StatelessWidget {
               showingNotes: showNotes && phase != RecorderPhase.running,
               onOpenNotes: () => onOpenNotes?.call(null),
               onCloseNotes: onCloseNotes ?? () {},
+              coachAvailable: _coachAvailable && phase != RecorderPhase.running,
+              showingCoach: showCoach && _coachAvailable,
+              onOpenCoach: onOpenCoach ?? () {},
             ),
             Expanded(
               child: AnimatedSwitcher(
@@ -107,6 +123,13 @@ class WorkspaceScreen extends StatelessWidget {
   /// The recorder page, with the live capture switch above it when the
   /// backend supports live capture. Sequences pages are returned as they are.
   Widget _page(RecorderPhase phase, String? message) {
+    if (showCoach && _coachAvailable && phase != RecorderPhase.running) {
+      return CoachPage(
+        key: const ValueKey('coach-view'),
+        repository: coachRepository!,
+        port: coach!,
+      );
+    }
     final notes =
         showNotes && notesRepository != null && phase != RecorderPhase.running;
     if (notes || !controller.liveCaptureSupported) {
@@ -223,6 +246,9 @@ class _WorkspaceHeader extends StatelessWidget {
     required this.showingNotes,
     required this.onOpenNotes,
     required this.onCloseNotes,
+    required this.coachAvailable,
+    required this.showingCoach,
+    required this.onOpenCoach,
   });
 
   final RecorderPhase phase;
@@ -232,6 +258,9 @@ class _WorkspaceHeader extends StatelessWidget {
   final bool showingNotes;
   final VoidCallback onOpenNotes;
   final VoidCallback onCloseNotes;
+  final bool coachAvailable;
+  final bool showingCoach;
+  final VoidCallback onOpenCoach;
 
   @override
   Widget build(BuildContext context) {
@@ -246,32 +275,49 @@ class _WorkspaceHeader extends StatelessWidget {
         children: [
           const AfterimageBrand(),
           const SizedBox(width: 26),
-          if (notesAvailable) ...[
-            _NavTab(
-              tabKey: const ValueKey('close-notes'),
-              label: 'Record',
-              icon: Icons.fiber_manual_record_rounded,
-              selected: !showingNotes,
-              onTap: notesSaving || !showingNotes ? null : onCloseNotes,
-            ),
-            const SizedBox(width: 4),
-            _NavTab(
-              tabKey: const ValueKey('open-notes'),
-              label: 'Sequences',
-              icon: Icons.insights_rounded,
-              selected: showingNotes,
-              onTap: notesSaving ? null : onOpenNotes,
-            ),
-          ],
+          if (notesAvailable || coachAvailable) ..._tabs(),
           const Spacer(),
           PhaseIndicator(phase: phase, controller: controller),
         ],
       ),
     );
   }
+
+  List<Widget> _tabs() {
+    final recording = !showingNotes && !showingCoach;
+    return [
+      _NavTab(
+        tabKey: const ValueKey('close-notes'),
+        label: 'Record',
+        icon: Icons.fiber_manual_record_rounded,
+        selected: recording,
+        onTap: notesSaving || recording ? null : onCloseNotes,
+      ),
+      if (coachAvailable) ...[
+        const SizedBox(width: 4),
+        _NavTab(
+          tabKey: const ValueKey('open-coach'),
+          label: 'Coach',
+          icon: Icons.school_rounded,
+          selected: showingCoach,
+          onTap: notesSaving ? null : onOpenCoach,
+        ),
+      ],
+      if (notesAvailable) ...[
+        const SizedBox(width: 4),
+        _NavTab(
+          tabKey: const ValueKey('open-notes'),
+          label: 'Sequences',
+          icon: Icons.insights_rounded,
+          selected: showingNotes && !showingCoach,
+          onTap: notesSaving ? null : onOpenNotes,
+        ),
+      ],
+    ];
+  }
 }
 
-/// One of the two places in the application: recording, and reviewing.
+/// One of the places in the application.
 class _NavTab extends StatelessWidget {
   const _NavTab({
     required this.tabKey,

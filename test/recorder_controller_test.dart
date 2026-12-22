@@ -535,7 +535,37 @@ void main() {
     expect(controller.options.outputDirectory, '/tmp/typed-by-user');
     controller.dispose();
   });
+
+  test('a closed game is one problem, not two', () {
+    final controller = RecorderController(backend: _FakeBackend());
+    addTearDown(controller.dispose);
+    Iterable<RecorderBlockerId> ids(Set<SetupCheckId> blocked) {
+      controller.setSetupReport(_reportBlockedBy(blocked));
+      return controller.environmentBlockers.map((blocker) => blocker.id);
+    }
+
+    expect(ids({SetupCheckId.gameRunning, SetupCheckId.nativeRecorderBackend}),
+        [RecorderBlockerId.gameRunning]);
+    expect(ids({SetupCheckId.nativeRecorderBackend}),
+        [RecorderBlockerId.recorderBackend]);
+  });
 }
+
+SetupReport _reportBlockedBy(Set<SetupCheckId> blocked) => SetupReport(
+      checkedAt: DateTime(2026, 12, 22),
+      checks: [
+        for (final check in _readyReport().checks)
+          SetupCheck(
+            id: check.id,
+            title: check.title,
+            detail: check.detail,
+            status: blocked.contains(check.id)
+                ? SetupCheckStatus.blocked
+                : SetupCheckStatus.ready,
+            required: true,
+          ),
+      ],
+    );
 
 Future<void> _waitUntil(bool Function() condition) async {
   final deadline = DateTime.now().add(const Duration(seconds: 5));
