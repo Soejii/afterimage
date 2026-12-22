@@ -219,6 +219,7 @@ class _AfterimageHomeShellState extends State<AfterimageHomeShell>
     final result = connection.result;
     final busy = _recorderController.isBusy;
     return ObsConnectionCard(
+      optionsOnly: true,
       isChecking: connection.isChecking || busy,
       connected: result?.ready ?? false,
       detail: result?.detail,

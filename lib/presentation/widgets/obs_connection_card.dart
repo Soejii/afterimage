@@ -32,6 +32,7 @@ class ObsConnectionCard extends StatefulWidget {
     this.previewError,
     this.isRefreshingPreview = false,
     this.onRefreshPreview,
+    this.optionsOnly = false,
   });
 
   final bool isChecking;
@@ -54,6 +55,7 @@ class ObsConnectionCard extends StatefulWidget {
   final String? previewError;
   final bool isRefreshingPreview;
   final Future<void> Function()? onRefreshPreview;
+  final bool optionsOnly;
 
   @override
   State<ObsConnectionCard> createState() => _ObsConnectionCardState();
@@ -104,6 +106,7 @@ class _ObsConnectionCardState extends State<ObsConnectionCard> {
         : widget.connected
             ? 'Connected'
             : 'Needs connection';
+    if (widget.optionsOnly && !widget.connected) return _options();
     final connectionDetail = widget.error ??
         widget.detail ??
         'Open OBS first, then connect it here. Afterimage will use OBS to save your video and game sound.';
@@ -160,103 +163,123 @@ class _ObsConnectionCardState extends State<ObsConnectionCard> {
             ),
           ],
           const SizedBox(height: 14),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              FilledButton.icon(
-                key: const ValueKey('obs-connect'),
-                onPressed: widget.isChecking || widget.onConnect == null
-                    ? null
-                    : () => unawaited(_connect()),
-                icon: widget.isChecking
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(widget.connected
-                        ? Icons.refresh_rounded
-                        : Icons.link_rounded),
-                label: Text(widget.connected ? 'Reconnect' : 'Connect OBS'),
-              ),
-              if (widget.onUseAutomatic != null)
-                OutlinedButton(
-                  key: const ValueKey('obs-use-automatic'),
-                  onPressed: widget.isChecking
-                      ? null
-                      : () => unawaited(widget.onUseAutomatic!()),
-                  child: const Text('Use automatic setup'),
-                ),
-              if (widget.connected && widget.onRefreshPreview != null)
-                OutlinedButton.icon(
-                  key: const ValueKey('obs-refresh-preview'),
-                  onPressed: widget.isRefreshingPreview
-                      ? null
-                      : () => unawaited(widget.onRefreshPreview!()),
-                  icon: widget.isRefreshingPreview
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.visibility_outlined),
-                  label: const Text('Refresh preview'),
-                ),
-            ],
-          ),
+          _actions(),
           const SizedBox(height: 4),
-          Material(
-            color: Colors.transparent,
-            child: ExpansionTile(
-              // ExpansionTile reads `initiallyExpanded` only when its state is
-              // first created, so a card that was already on screen as
-              // `unreachable` would stay collapsed when the stage later became
-              // `authRequired`. Folding the reveal into the key forces a fresh
-              // state at that transition, which is the moment the password
-              // field is the whole point.
-              key: ValueKey('obs-advanced-$_revealAdvanced'),
-              initiallyExpanded: _showAdvanced || _revealAdvanced,
-              onExpansionChanged: (value) => setState(() {
-                _showAdvanced = value;
-              }),
-              tilePadding: EdgeInsets.zero,
-              childrenPadding: EdgeInsets.zero,
-              title: const Text('Connection options'),
-              subtitle: const Text(
-                'Only needed when automatic setup cannot connect.',
-              ),
-              children: [
-                TextFormField(
-                  key: const ValueKey('obs-port'),
-                  controller: _portController,
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => _advancedEdited = true,
-                  decoration: const InputDecoration(
-                    labelText: 'OBS port',
-                    hintText: 'Usually 4455',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  key: const ValueKey('obs-password'),
-                  controller: _passwordController,
-                  obscureText: true,
-                  onChanged: (_) => _advancedEdited = true,
-                  decoration: const InputDecoration(
-                    labelText: 'OBS password, if enabled',
-                  ),
-                ),
-                const SizedBox(height: 9),
-                Text(
-                  'Your password is used for this connection only and is not saved here.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        height: 1.35,
-                      ),
-                ),
-              ],
+          _options(),
+        ],
+      ),
+    );
+  }
+
+  Widget _actions() {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        FilledButton.icon(
+          key: const ValueKey('obs-connect'),
+          onPressed: widget.isChecking || widget.onConnect == null
+              ? null
+              : () => unawaited(_connect()),
+          icon: widget.isChecking
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(widget.connected
+                  ? Icons.refresh_rounded
+                  : Icons.link_rounded),
+          label: Text(widget.connected ? 'Reconnect' : 'Connect OBS'),
+        ),
+        if (widget.onUseAutomatic != null)
+          OutlinedButton(
+            key: const ValueKey('obs-use-automatic'),
+            onPressed: widget.isChecking
+                ? null
+                : () => unawaited(widget.onUseAutomatic!()),
+            child: const Text('Use automatic setup'),
+          ),
+        if (widget.connected && widget.onRefreshPreview != null)
+          OutlinedButton.icon(
+            key: const ValueKey('obs-refresh-preview'),
+            onPressed: widget.isRefreshingPreview
+                ? null
+                : () => unawaited(widget.onRefreshPreview!()),
+            icon: widget.isRefreshingPreview
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.visibility_outlined),
+            label: const Text('Refresh preview'),
+          ),
+      ],
+    );
+  }
+
+  Widget _options() {
+    return Material(
+      color: Colors.transparent,
+      child: ExpansionTile(
+        // ExpansionTile reads `initiallyExpanded` only when its state is
+        // first created, so a card that was already on screen as
+        // `unreachable` would stay collapsed when the stage later became
+        // `authRequired`. Folding the reveal into the key forces a fresh
+        // state at that transition, which is the moment the password
+        // field is the whole point.
+        key: ValueKey('obs-advanced-$_revealAdvanced'),
+        initiallyExpanded: _showAdvanced || _revealAdvanced,
+        onExpansionChanged: (value) => setState(() {
+          _showAdvanced = value;
+        }),
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: EdgeInsets.zero,
+        title: const Text('Connection options'),
+        subtitle: const Text(
+          'Only needed when automatic setup cannot connect.',
+        ),
+        children: [
+          TextFormField(
+            key: const ValueKey('obs-port'),
+            controller: _portController,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => _advancedEdited = true,
+            decoration: const InputDecoration(
+              labelText: 'OBS port',
+              hintText: 'Usually 4455',
             ),
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            key: const ValueKey('obs-password'),
+            controller: _passwordController,
+            obscureText: true,
+            onChanged: (_) => _advancedEdited = true,
+            decoration: const InputDecoration(
+              labelText: 'OBS password, if enabled',
+            ),
+          ),
+          const SizedBox(height: 9),
+          if (widget.optionsOnly) ...[
+            _actions(),
+            const SizedBox(height: 10),
+            if (widget.isChecking || widget.detail != null) ...[
+              Text(
+                widget.isChecking ? 'Connecting…' : widget.detail!,
+                key: const ValueKey('obs-manual-result'),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 10),
+            ],
+          ],
+          Text(
+            'Your password is used for this connection only and is not saved here.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  height: 1.35,
+                ),
           ),
         ],
       ),
