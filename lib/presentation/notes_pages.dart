@@ -110,17 +110,10 @@ class _NotesListPageState extends State<NotesListPage> {
               else if (previews.isEmpty)
                 const _EmptyNotes()
               else ...[
-                if (own.isNotEmpty) ...[
-                  const UiCaps('Your sets'),
-                  const SizedBox(height: 10),
-                  for (final preview in own)
-                    _NotesListTile(
-                      preview: preview,
-                      onOpen: () => widget.onOpen(preview),
-                    ),
-                ],
+                for (final group in _matchups(own))
+                  _MatchupPanel(sets: group, onOpen: widget.onOpen),
                 if (reference.isNotEmpty) ...[
-                  SizedBox(height: own.isEmpty ? 0 : 22),
+                  SizedBox(height: own.isEmpty ? 0 : 14),
                   const UiCaps('High-level reference sets'),
                   const SizedBox(height: 4),
                   const Text(
@@ -128,15 +121,61 @@ class _NotesListPageState extends State<NotesListPage> {
                       'are not part of your history.',
                       style: Ui.small),
                   const SizedBox(height: 10),
-                  for (final preview in reference)
-                    _NotesListTile(
-                      preview: preview,
-                      onOpen: () => widget.onOpen(preview),
-                    ),
+                  for (final group in _matchups(reference))
+                    _MatchupPanel(sets: group, onOpen: widget.onOpen),
                 ],
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+List<List<NotePreview>> _matchups(List<NotePreview> newestFirst) {
+  final groups = <String, List<NotePreview>>{};
+  for (final preview in newestFirst) {
+    groups.putIfAbsent(preview.opponent, () => []).add(preview);
+  }
+  return groups.values.toList();
+}
+
+class _MatchupPanel extends StatelessWidget {
+  const _MatchupPanel({required this.sets, required this.onOpen});
+
+  final List<NotePreview> sets;
+  final ValueChanged<NotePreview> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final played = sets.fold<int>(0, (sum, set) => sum + (set.replays ?? 0));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: UiPanel(
+        padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(
+                      child: Text('vs ${sets.first.opponent}', style: Ui.h2)),
+                  if (sets.length > 1)
+                    Text(
+                        '${sets.length} sets'
+                        '${played > 0 ? '  ·  ${games(played)}' : ''}',
+                        style: Ui.small),
+                ],
+              ),
+            ),
+            for (final set in sets)
+              _NotesListTile(preview: set, onOpen: () => onOpen(set)),
+          ],
         ),
       ),
     );
@@ -154,50 +193,43 @@ class _NotesListTile extends StatelessWidget {
     final played = batchPlayedAt(preview.batchLabel) ?? preview.sortDate;
     final situations = preview.situationCount ?? preview.cardCount;
     final facts = [
-      if (played != null) formatPlayedDate(played),
       if (preview.replays != null) games(preview.replays!),
       '$situations ${situations == 1 ? 'situation' : 'situations'}',
+      if (preview.batchLabel.endsWith('_live')) 'no video',
     ].join('  ·  ');
-    return Padding(
+    return Tooltip(
       key: ValueKey('notes-entry-${preview.documentPath}'),
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Tooltip(
-        message: preview.batchLabel,
-        waitDuration: const Duration(milliseconds: 700),
-        child: UiPanel(
-          onTap: onOpen,
-          padding: const EdgeInsets.fromLTRB(20, 16, 10, 16),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('vs ${preview.opponent}', style: Ui.h2),
-                    const SizedBox(height: 4),
-                    Text(facts, style: Ui.small.copyWith(fontSize: 13.5)),
-                  ],
-                ),
-              ),
-              if (preview.isReference)
-                UiPill(
-                    key: ValueKey('reference-badge-${preview.batchLabel}'),
-                    label: 'Reference',
-                    color: Ui.reference)
-              else if (preview.hasReference)
-                const UiPill(
-                    label: 'Compared with high-level',
-                    color: Ui.reference,
-                    icon: Icons.compare_arrows_rounded),
-              const SizedBox(width: 4),
-              IconButton(
-                key: const ValueKey('open-notes-entry'),
-                tooltip: 'Open',
-                onPressed: onOpen,
-                icon: const UiChevron(),
-              ),
-            ],
-          ),
+      message: preview.batchLabel,
+      waitDuration: const Duration(milliseconds: 700),
+      child: UiHoverRow(
+        onTap: onOpen,
+        padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 112,
+              child: Text(played == null ? 'No date' : formatPlayedDate(played),
+                  style: Ui.body.copyWith(fontWeight: FontWeight.w600)),
+            ),
+            Expanded(child: Text(facts, style: Ui.small)),
+            if (preview.isReference)
+              UiPill(
+                  key: ValueKey('reference-badge-${preview.batchLabel}'),
+                  label: 'Reference',
+                  color: Ui.reference)
+            else if (preview.hasReference)
+              const UiPill(
+                  label: 'Compared with high-level',
+                  color: Ui.reference,
+                  icon: Icons.compare_arrows_rounded),
+            const SizedBox(width: 4),
+            IconButton(
+              key: const ValueKey('open-notes-entry'),
+              tooltip: 'Open',
+              onPressed: onOpen,
+              icon: const UiChevron(),
+            ),
+          ],
         ),
       ),
     );
