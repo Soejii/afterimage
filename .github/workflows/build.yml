@@ -60,6 +60,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v6
 
+      - name: Install unzip
+        run: choco install unzip --yes --no-progress
+
       - name: Install Flutter
         uses: subosito/flutter-action@v2.23.0
         with:
