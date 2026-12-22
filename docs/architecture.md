@@ -142,7 +142,19 @@ sidecar, so finder failures cannot change the recording result. Windows keeps th
 sequence entry points hidden because this adapter is Linux-only. Code names still
 say "notes" from the page the sequence list replaced.
 
-Afterimage never writes under the finder's `out/` folder. Save writes a recording
+The coach is a second, optional boundary, `CoachPort`, which `LinuxFinder` also
+implements. The shell offers the Coach tab only when `scripts/coach_refresh.py`
+exists. That script runs detached after every own batch, after a verdict, and on
+request; it queues on its own lock. `CoachRepository` only reads
+`out/coach/coach.json`, `refresh.json` and the clips. Verdicts go through
+`scripts/coach.py feedback` and are kept in the repository object until the
+document carries them. `CoachPage` polls while it is on screen.
+
+`NotesRepository.list` parses the set lists in an isolate and reuses entries
+whose modification time is unchanged.
+
+Afterimage never writes the finder's documents under `out/`; the detached
+commands only redirect their logs there. Save writes a recording
 atomically (hidden temporary file, then rename) to `<batch>/recordings/` and, when
 the finder found StriveLabs and its `ue4ss` folder still exists, to StriveLabs'
 `recordings/` folder. A recording file name must be a plain `.txt` name; anything

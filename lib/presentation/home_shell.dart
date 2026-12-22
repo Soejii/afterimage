@@ -6,6 +6,7 @@ import '../domain/recorder_contracts.dart';
 import '../domain/finder_contracts.dart';
 import '../domain/notes_models.dart';
 import '../services/obs_connection_service.dart';
+import '../services/coach_repository.dart';
 import '../services/notes_repository.dart';
 import '../services/setup_service.dart';
 import 'recorder_blocker.dart';
@@ -54,6 +55,8 @@ class _AfterimageHomeShellState extends State<AfterimageHomeShell>
   bool _isChecking = false;
   String? _errorMessage;
   bool _showNotes = false;
+  bool _showCoach = false;
+  CoachRepository? _coachRepository;
   NotePreview? _selectedNote;
   bool _notesSaving = false;
 
@@ -109,13 +112,24 @@ class _AfterimageHomeShellState extends State<AfterimageHomeShell>
     if (!mounted || _recorderController.isBusy || _notesSaving) return;
     setState(() {
       _showNotes = true;
+      _showCoach = false;
       _selectedNote = preview;
+    });
+  }
+
+  void _openCoach() {
+    if (!mounted || _recorderController.isBusy || _notesSaving) return;
+    setState(() {
+      _showCoach = true;
+      _showNotes = false;
+      _selectedNote = null;
     });
   }
 
   void _closeNotes() {
     if (!mounted) return;
     setState(() {
+      _showCoach = false;
       _showNotes = false;
       _selectedNote = null;
       _notesSaving = false;
@@ -199,7 +213,17 @@ class _AfterimageHomeShellState extends State<AfterimageHomeShell>
     final finder = widget.finder ?? _recorderController.finder;
     final notesRepository =
         widget.notesRepository ?? _recorderController.notesRepository;
+    final Object? port = finder;
+    final coach = port is CoachPort && port.coachAvailable ? port : null;
+    if (coach != null && notesRepository != null) {
+      _coachRepository ??=
+          CoachRepository(finderDirectory: notesRepository.finderDirectory);
+    }
     return WorkspaceScreen(
+      coach: coach,
+      coachRepository: coach == null ? null : _coachRepository,
+      showCoach: _showCoach,
+      onOpenCoach: _openCoach,
       controller: _recorderController,
       notesRepository: finder?.available == true ? notesRepository : null,
       showNotes: _showNotes,

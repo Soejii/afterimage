@@ -8,3 +8,13 @@ abstract interface class FinderPort {
   Future<void> startBatch(String batchFolder,
       {bool reference = false, bool clips = true});
 }
+
+abstract interface class CoachPort {
+  bool get coachAvailable;
+
+  Future<void> refreshCoach();
+
+  Future<void> recordVerdict(int cardId, String verdict);
+
+  Future<void> openSource(String url);
+}
