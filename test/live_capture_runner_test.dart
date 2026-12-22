@@ -49,6 +49,29 @@ void main() {
     expect(finder.calls, 0);
   });
 
+  test('a game closed in the middle of a read still finishes the set',
+      () async {
+    final parent = await Directory.systemTemp.createTemp('live-closed-test-');
+    addTearDown(() => parent.delete(recursive: true));
+    final clock = _Clock();
+    final finder = _Finder();
+    final runner = LiveCaptureRunner(
+      source: _ClosingSource(clock, [0, 1, 900, 0, 0, 1, 2, 3]),
+      clock: clock,
+      reserveDirectory: () async => (await parent.createTemp('batch_')).path,
+      menuInput: const ForbiddenLiveInput(),
+      obs: const ForbiddenLiveObs(),
+      finder: finder,
+    );
+    final directory = await runner.run();
+    final summary =
+        jsonDecode(await File('$directory/summary.json').readAsString()) as Map;
+    expect(summary['outcome'], 'completed');
+    expect([for (final replay in summary['replays'] as List) replay['status']],
+        ['recorded', 'stopped']);
+    expect(finder.calls, 1);
+  });
+
   test('game process exit ends its capture as aborted', () async {
     final parent = await Directory.systemTemp.createTemp('live-aborted-test-');
     addTearDown(() => parent.delete(recursive: true));
@@ -66,6 +89,23 @@ void main() {
     final footer = jsonDecode(lines.last) as Map;
     expect(footer['end'], 'aborted');
   });
+}
+
+class _ClosingSource extends _Source {
+  _ClosingSource(super.clock, super.heads);
+  static const lingering = Duration(milliseconds: 800);
+  Duration get _closedAt => Duration(milliseconds: 16 * (heads.length - 1));
+  bool get _closed => clock.elapsed >= _closedAt;
+  @override
+  bool get processAlive => clock.elapsed < _closedAt + lingering;
+  @override
+  int readWriteSolid() => _closed
+      ? throw const FileSystemException('process_vm_readv failed')
+      : super.readWriteSolid();
+  @override
+  LinuxFrameRowRead readRow(int expectedFrame, int elapsedMicros) => _closed
+      ? const LinuxFrameRowRead(readError: true)
+      : super.readRow(expectedFrame, elapsedMicros);
 }
 
 class _Clock implements ReplayClock {
